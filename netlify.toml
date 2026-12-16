@@ -1,0 +1,34 @@
+# Netlify deployment
+#  - frontend/                  -> static site
+#  - backend/netlify-functions  -> the same Express API, run as a Netlify Function
+#  - /api/*                     -> rewritten to that function, so the frontend code is unchanged
+#
+# Set these in Netlify: Site configuration -> Environment variables
+#   MONGODB_URI      (MongoDB Atlas connection string - never commit it)
+#   DATABASE_NAME    UniversityDB
+#   COLLECTION_NAME  students
+
+[build]
+  publish = "frontend"
+  functions = "backend/netlify-functions"
+  command = "npm install --prefix backend --omit=dev --no-audit --no-fund"
+
+[build.environment]
+  NODE_VERSION = "20"
+
+[functions]
+  node_bundler = "esbuild"
+  external_node_modules = ["mongodb"]
+
+[[redirects]]
+  from = "/api/*"
+  to = "/.netlify/functions/api/:splat"
+  status = 200
+  force = true
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    X-Frame-Options = "DENY"
+    Referrer-Policy = "strict-origin-when-cross-origin"

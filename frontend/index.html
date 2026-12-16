@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>UniversityDB · Student Manager</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232540e6'/%3E%3Crect x='7' y='7' width='18' height='8' rx='2' fill='%23ffc93c'/%3E%3Crect x='7' y='17' width='18' height='8' rx='2' fill='%23ff9db4'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="hero">
+    <div class="hero-in">
+      <div class="intro">
+        <div class="status" id="status" role="status" aria-live="polite">
+          <span class="dot"></span><span id="statusText">Checking API…</span>
+        </div>
+        <h1>Student Manager</h1>
+        <p class="figure"><strong id="docTotal">0</strong> <span id="docCaption">students in UniversityDB</span></p>
+      </div>
+
+      <section class="cluster" id="cluster" aria-labelledby="shardTitle">
+        <div class="cluster-head">
+          <h2 id="shardTitle">Shard distribution</h2>
+          <button type="button" id="refreshShards" class="btn on-blue small">Refresh</button>
+        </div>
+        <div class="map">
+          <div class="node">API<small>Express</small></div>
+          <svg class="wire short" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+            <path class="base" d="M0 50H100"/><path class="pulse" id="apiPulse" pathLength="100" d="M0 50H100"/>
+          </svg>
+          <div class="node" id="routerNode"><span id="routerName">mongos</span><small id="routerRole">router</small></div>
+          <svg class="wire" id="shardWires" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg>
+          <div id="shardBars" class="shards"><p class="shard-note">Loading…</p></div>
+        </div>
+        <p class="route" id="route">Run a search or open a student to see how the query is routed.</p>
+      </section>
+    </div>
+  </header>
+
+  <main>
+    <div class="list-head">
+      <h2 id="listTitle">Students <span id="totalCount" class="count"></span></h2>
+      <span id="loading" class="loading" role="status"><span class="spinner" aria-hidden="true"></span>Loading…</span>
+      <form id="lookupForm" class="lookup">
+        <label for="lookupId" class="sr-only">Look up by Student ID</label>
+        <input id="lookupId" type="number" min="1" step="1" placeholder="Student ID">
+        <button type="submit" class="btn ghost">View</button>
+      </form>
+      <button type="button" id="openAdd" class="btn primary">Add student</button>
+    </div>
+
+    <form id="filterForm" class="toolbar" role="search">
+      <div class="field grow">
+        <label for="searchName">Search by name</label>
+        <input id="searchName" type="search" placeholder="e.g. Student 12" autocomplete="off">
+      </div>
+      <div class="field">
+        <label for="filterDept">Department</label>
+        <select id="filterDept">
+          <option value="">All departments</option>
+          <option>CS</option>
+          <option>SE</option>
+          <option>AI</option>
+          <option>EE</option>
+          <option>BBA</option>
+        </select>
+      </div>
+      <button type="submit" class="btn primary">Search</button>
+      <button type="button" id="clearFilters" class="btn ghost">Clear</button>
+    </form>
+
+    <section class="table-wrap" aria-labelledby="listTitle">
+      <div class="progress" aria-hidden="true"></div>
+      <table>
+        <thead>
+          <tr>
+            <th scope="col" class="c-id">ID</th>
+            <th scope="col">Name</th>
+            <th scope="col" class="c-dept">Department</th>
+            <th scope="col" class="c-sem">Semester</th>
+            <th scope="col" class="c-mail">Email</th>
+            <th scope="col" class="c-gpa">CGPA</th>
+            <th scope="col" class="c-act"><span class="sr-only">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody id="studentRows"></tbody>
+      </table>
+    </section>
+
+    <nav class="pager" aria-label="Pagination">
+      <button type="button" id="prevPage" class="btn ghost">← Previous</button>
+      <span id="pageInfo">Page 1 of 1</span>
+      <button type="button" id="nextPage" class="btn ghost">Next →</button>
+    </nav>
+  </main>
+
+  <footer>Assignment 3 · Advanced DBMS · Express and MongoDB</footer>
+
+  <!-- Add / Edit: slides in from the right -->
+  <dialog id="formDialog" class="drawer" aria-labelledby="formTitle">
+    <form id="studentForm" novalidate>
+      <h2 id="formTitle">Add student</h2>
+      <div id="formError" class="form-error" role="alert" hidden></div>
+      <div class="field">
+        <label for="studentId">Student ID</label>
+        <input id="studentId" name="studentId" type="number" min="1" step="1" inputmode="numeric" placeholder="e.g. 1001" aria-describedby="err-studentId idHint">
+        <small class="hint" id="idHint" hidden>Student ID is the shard key and cannot be changed.</small>
+        <small class="err" id="err-studentId"></small>
+      </div>
+      <div class="field">
+        <label for="name">Full name</label>
+        <input id="name" name="name" type="text" maxlength="100" placeholder="e.g. Ali Khan" autocomplete="off" aria-describedby="err-name">
+        <small class="err" id="err-name"></small>
+      </div>
+      <div class="grid-2">
+        <div class="field">
+          <label for="department">Department</label>
+          <input id="department" name="department" type="text" list="deptList" maxlength="50" placeholder="CS" aria-describedby="err-department">
+          <datalist id="deptList"><option>CS</option><option>SE</option><option>AI</option><option>EE</option><option>BBA</option></datalist>
+          <small class="err" id="err-department"></small>
+        </div>
+        <div class="field">
+          <label for="semester">Semester (1–8)</label>
+          <input id="semester" name="semester" type="number" step="1" placeholder="5" aria-describedby="err-semester">
+          <small class="err" id="err-semester"></small>
+        </div>
+      </div>
+      <div class="field">
+        <label for="email">Email</label>
+        <input id="email" name="email" type="email" placeholder="ali@example.edu" autocomplete="off" aria-describedby="err-email">
+        <small class="err" id="err-email"></small>
+      </div>
+      <div class="field">
+        <label for="cgpa">CGPA (0.00–4.00)</label>
+        <input id="cgpa" name="cgpa" type="number" step="0.01" placeholder="3.45" aria-describedby="err-cgpa">
+        <small class="err" id="err-cgpa"></small>
+      </div>
+      <div class="actions-row">
+        <button type="submit" id="saveBtn" class="btn primary">Add student</button>
+        <button type="button" id="cancelEdit" class="btn ghost" data-keep>Cancel</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="detailsDialog" class="pop" aria-labelledby="detailsTitle">
+    <h2 id="detailsTitle">Student details</h2>
+    <dl id="detailsList" class="details"></dl>
+    <div class="actions-row">
+      <button type="button" id="detailsClose" class="btn primary" data-keep>Close</button>
+      <button type="button" id="detailsEdit" class="btn ghost" data-keep>Edit</button>
+    </div>
+  </dialog>
+
+  <dialog id="confirmDialog" class="pop" aria-labelledby="confirmTitle">
+    <h2 id="confirmTitle">Delete student?</h2>
+    <p id="confirmText"></p>
+    <div class="actions-row">
+      <button type="button" id="confirmYes" class="btn danger" data-keep>Yes, delete</button>
+      <button type="button" id="confirmNo" class="btn ghost" data-keep autofocus>Cancel</button>
+    </div>
+  </dialog>
+
+  <div id="message" class="toast" role="alert" aria-live="assertive">
+    <div id="messageBody"></div>
+    <button type="button" id="messageClose" class="toast-x" aria-label="Dismiss message" data-keep>×</button>
+  </div>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

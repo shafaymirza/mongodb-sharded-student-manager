@@ -1,0 +1,8 @@
+{
+  "studentId": 1002,
+  "name": "Sara Ahmed",
+  "department": "SE",
+  "semester": 10,
+  "email": "sara@example.edu",
+  "cgpa": 5.2
+}
